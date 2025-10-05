@@ -1,103 +1,177 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useState, useEffect, useRef } from 'react';
+import CanvasComponent from '@/components/Canvas';
+
+const HomePage = () => {
+  const [isMobile, setIsMobile] = useState(false);
+  const [sidebarVisible, setSidebarVisible] = useState(false);
+  const [canvasSize, setCanvasSize] = useState({ width: 800, height: 600 });
+  const [time, setTime] = useState<string | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  // Initialize client-side only after mount
+  useEffect(() => {
+    setTime(new Date().toLocaleString());
+    
+    const checkIsMobile = () => {
+      setIsMobile(window.innerWidth <= 768);
+    };
+
+    checkIsMobile();
+    window.addEventListener('resize', checkIsMobile);
+
+    return () => {
+      window.removeEventListener('resize', checkIsMobile);
+    };
+  }, []);
+
+  // Handle canvas resize
+  useEffect(() => {
+    if (!time) return; // Only run after client-side initialization
+    
+    const updateCanvasSize = () => {
+      if (isMobile) {
+        // On mobile, canvas takes full available space (excluding top menu)
+        setCanvasSize({
+          width: window.innerWidth,
+          height: window.innerHeight - 60 // Account for top menu
+        });
+      } else {
+        // On desktop, account for sidebar
+        setCanvasSize({
+          width: window.innerWidth - 250, // Account for sidebar
+          height: window.innerHeight
+        });
+      }
+    };
+
+    updateCanvasSize();
+    window.addEventListener('resize', updateCanvasSize);
+
+    return () => {
+      window.removeEventListener('resize', updateCanvasSize);
+    };
+  }, [isMobile, time]);
+
+  const toggleSidebar = () => {
+    setSidebarVisible(!sidebarVisible);
+  };
+
+  // Function to export canvas in different formats
+  const exportCanvas = (format: 'png' | 'jpeg' | 'webp') => {
+    if (canvasRef.current) {
+      const canvas = canvasRef.current;
+      const link = document.createElement('a');
+      
+      // Set the download attribute to filename with extension
+      link.download = `canvas.${format}`;
+      
+      // Get the data URL in the requested format
+      if (format === 'webp') {
+        // Note: PNG fallback for browsers that don't support WebP
+        link.href = canvas.toDataURL('image/webp') || canvas.toDataURL('image/png');
+      } else {
+        link.href = canvas.toDataURL(`image/${format}`);
+      }
+      
+      // Trigger the download
+      link.click();
+    }
+  };
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <div className="app-container">
+      {/* Mobile menu button */}
+      {isMobile && time && (
+        <button className="menu-toggle" onClick={toggleSidebar}>
+          {sidebarVisible ? 'Close' : 'Menu'}
+        </button>
+      )}
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+      {/* Top Menu (visible only on mobile) */}
+      {isMobile && time && (
+        <div className="top-menu">
+          <h1>AI Canvas</h1>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
+      )}
+
+      {/* Sidebar (visible on desktop, conditionally on mobile) */}
+      <div className={`sidebar ${isMobile && (!sidebarVisible || !time) ? 'hidden' : ''}`}>
+        <h2>Canvas Tools</h2>
+        
+        <div className="tool-section">
+          <h3>Brush Options</h3>
+          <div className="form-group">
+            <label htmlFor="brush-size">Brush Size:</label>
+            <input 
+              id="brush-size" 
+              type="range" 
+              min="1" 
+              max="50" 
+              defaultValue="5" 
+            />
+          </div>
+          
+          <div className="form-group">
+            <label htmlFor="brush-color">Color:</label>
+            <input 
+              id="brush-color" 
+              type="color" 
+              defaultValue="#000000" 
+            />
+          </div>
+        </div>
+        
+        <div className="tool-section">
+          <h3>Canvas Size</h3>
+          <div className="form-group">
+            <label htmlFor="canvas-width">Width:</label>
+            <input 
+              id="canvas-width" 
+              type="number" 
+              defaultValue={canvasSize.width} 
+            />
+          </div>
+          
+          <div className="form-group">
+            <label htmlFor="canvas-height">Height:</label>
+            <input 
+              id="canvas-height" 
+              type="number" 
+              defaultValue={canvasSize.height} 
+            />
+          </div>
+          
+          <button className="btn">Resize Canvas</button>
+        </div>
+        
+        <div className="export-options">
+          <h3>Export</h3>
+          <button className="btn" onClick={() => exportCanvas('png')}>
+            Export as PNG
+          </button>
+          <button className="btn" onClick={() => exportCanvas('jpeg')}>
+            Export as JPEG
+          </button>
+          <button className="btn" onClick={() => exportCanvas('webp')}>
+            Export as WebP
+          </button>
+        </div>
+      </div>
+
+      {/* Canvas Container */}
+      <div className={`canvas-container ${!isMobile && time ? 'has-sidebar' : ''}`}>
+        <div className="canvas-wrapper">
+          <CanvasComponent 
+            ref={canvasRef}
+            width={canvasSize.width} 
+            height={canvasSize.height} 
           />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+        </div>
+      </div>
     </div>
   );
-}
+};
+
+export default HomePage;
